@@ -1,6 +1,8 @@
 from http import HTTPStatus
 from uuid import uuid4
 
+import pytest
+
 from tests.unittest_v3.test_users import assert_error, bearer
 
 target_id = None
@@ -56,6 +58,35 @@ def test_get_user_all_daily_targets(client, authenticated_user):
 
     assert response.status_code == HTTPStatus.OK
     assert len(response.json()) > 0
+
+
+@pytest.mark.parametrize(
+    ("params", "found"),
+    [
+        ({"date": 12341234}, True),
+        ({"start_date": 12341000, "end_date": 12341300}, True),
+        ({"min_daily_target": 20, "max_daily_target": 20}, True),
+        ({"min_daily_target": 21}, False),
+        ({"date": 1}, False),
+    ],
+    ids=["date", "date-range", "target-range", "above-target", "other-date"],
+)
+def test_get_user_daily_targets_with_filters(client, authenticated_user, params, found):
+    response = client.get("/v3/daily_targets", params=params, headers=bearer(authenticated_user))
+
+    if found:
+        assert response.status_code == HTTPStatus.OK
+        assert [t["daily_target"] for t in response.json()] == [20]
+    else:
+        assert_error(response, HTTPStatus.NOT_FOUND, "NOT_FOUND")
+
+
+def test_get_user_daily_targets_with_an_invalid_filter(client, authenticated_user):
+    response = client.get(
+        "/v3/daily_targets", params={"date": "yesterday"}, headers=bearer(authenticated_user)
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
 
 
 def test_get_user_daily_targets_with_a_filter(client, authenticated_user):
