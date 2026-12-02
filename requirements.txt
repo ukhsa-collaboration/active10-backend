@@ -137,7 +137,7 @@ ujson==5.13.0
 urllib3==2.8.0
 uvicorn==0.35.0
 uvloop==0.21.0
-virtualenv==21.14.10
+virtualenv==21.14.13
 watchfiles==0.24.0
 websocket-client==1.9.2
 websockets==17.4
