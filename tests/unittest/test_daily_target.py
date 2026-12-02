@@ -1,5 +1,7 @@
 from uuid import uuid4
 
+import pytest
+
 from tests.unittest.conftest import authenticated_user, unauthenticated_user  # noqa
 
 target_id = None
@@ -62,6 +64,41 @@ def test_get_user_all_daily_target(client, authenticated_user):  # noqa: F811
     assert response.status_code == 200  # noqa: PLR2004
     data = response.json()
     assert len(data) > 0
+
+
+@pytest.mark.parametrize(
+    ("params", "found"),
+    [
+        ({"date": 12341234}, True),
+        ({"start_date": 12341000, "end_date": 12341300}, True),
+        ({"min_daily_target": 20, "max_daily_target": 20}, True),
+        ({"min_daily_target": 21}, False),
+        ({"date": 1}, False),
+    ],
+    ids=["date", "date-range", "target-range", "above-target", "other-date"],
+)
+def test_get_user_daily_targets_with_filters(client, authenticated_user, params, found):  # noqa
+    response = client.get(
+        "/v1/daily_targets",
+        params=params,
+        headers={"Authorization": f"Bearer {authenticated_user.token.token}"},
+    )
+
+    if found:
+        assert response.status_code == 200  # noqa: PLR2004
+        assert [t["daily_target"] for t in response.json()] == [20]
+    else:
+        assert response.status_code == 404  # noqa: PLR2004
+
+
+def test_get_user_daily_targets_with_an_invalid_filter(client, authenticated_user):  # noqa
+    response = client.get(
+        "/v1/daily_targets",
+        params={"date": "yesterday"},
+        headers={"Authorization": f"Bearer {authenticated_user.token.token}"},
+    )
+
+    assert response.status_code == 422  # noqa: PLR2004
 
 
 def test_get_user_single_daily_target(client, authenticated_user):  # noqa
