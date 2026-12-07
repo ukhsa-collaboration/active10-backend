@@ -2,6 +2,8 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.cases import EFFORT_AND_FEELING
+
 MONTH = 1714637586
 
 
@@ -14,18 +16,8 @@ def activity(**scores) -> dict:
     }
 
 
-@pytest.mark.parametrize(
-    ("scores", "published"),
-    [
-        ({"effort": 7, "feeling": 2}, (7, 2)),
-        ({}, (None, None)),
-        ({"feeling": 2}, (None, None)),
-    ],
-    ids=["wheeling", "walking", "feeling-without-effort"],
-)
-def test_create_activity_publishes_effort_and_feeling(
-    client, authenticated_user, scores, published
-):
+@pytest.mark.parametrize(("scores", "expected"), EFFORT_AND_FEELING)
+def test_create_activity_publishes_effort_and_feeling(client, authenticated_user, scores, expected):
     with patch("fastapi.BackgroundTasks.add_task") as mock_add_task:
         response = client.post(
             "/v2/activities",
@@ -35,7 +27,8 @@ def test_create_activity_publishes_effort_and_feeling(
 
     assert response.status_code == 201  # noqa: PLR2004
     args, _kwargs = mock_add_task.call_args
-    assert (args[1].activity.effort, args[1].activity.feeling) == published
+    published = (args[1].activity.effort, args[1].activity.feeling)
+    assert published == expected
 
 
 def test_bulk_activities_publish_effort_and_feeling(client, authenticated_user):

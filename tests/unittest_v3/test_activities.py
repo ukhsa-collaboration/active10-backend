@@ -9,6 +9,7 @@ import pytest
 from crud.activities_crud import create_activity
 from schemas.activity import UserActivityRequestSchema
 from service.activity_service import load_activities_data_in_sns
+from tests.cases import EFFORT_AND_FEELING
 from tests.unittest_v3.test_users import assert_error, bearer
 
 ONE_DAY = 86400
@@ -129,18 +130,8 @@ def wheeling(**scores) -> dict:
     }
 
 
-@pytest.mark.parametrize(
-    ("scores", "published"),
-    [
-        ({"effort": 7, "feeling": 2}, (7, 2)),
-        ({}, (None, None)),
-        ({"feeling": 2}, (None, None)),
-    ],
-    ids=["wheeling", "walking", "feeling-without-effort"],
-)
-def test_create_activity_publishes_effort_and_feeling(
-    client, authenticated_user, scores, published
-):
+@pytest.mark.parametrize(("scores", "expected"), EFFORT_AND_FEELING)
+def test_create_activity_publishes_effort_and_feeling(client, authenticated_user, scores, expected):
     with patch("fastapi.BackgroundTasks.add_task") as add_task:
         response = client.post(
             "/v3/activities", json=wheeling(**scores), headers=bearer(authenticated_user)
@@ -148,7 +139,8 @@ def test_create_activity_publishes_effort_and_feeling(
 
     assert response.status_code == HTTPStatus.CREATED
     args, _ = add_task.call_args
-    assert (args[1].activity.effort, args[1].activity.feeling) == published
+    published = (args[1].activity.effort, args[1].activity.feeling)
+    assert published == expected
 
 
 @pytest.mark.parametrize(
