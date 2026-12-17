@@ -102,7 +102,7 @@ def test_update_activity_type_returns_the_profile(client, authenticated_user):
 def test_update_activity_type_with_an_invalid_body(client, authenticated_user, body):
     response = client.patch("/v3/users/", json=body, headers=bearer(authenticated_user))
 
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
 
 
 def test_update_activity_type_without_token(client):

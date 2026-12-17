@@ -1,5 +1,3 @@
-from datetime import UTC, datetime
-
 from fastapi import Depends, HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -8,6 +6,7 @@ from db.session import get_db_session
 from models.user import UserToken
 from service.redis_service import RedisService, get_redis_service
 from utils.base_config import logger
+from utils.datetime_utils import utc_now
 
 
 class TokenCRUD:
@@ -36,7 +35,7 @@ class TokenCRUD:
                     logger.warning(f"Failed to invalidate old token cache for user {user_id}: {e}")
 
                 user_token.token = token
-                user_token.created_at = datetime.now(UTC)
+                user_token.created_at = utc_now()
             else:
                 user_token = UserToken(user_id=user_id, token=token)
                 self.db.add(user_token)

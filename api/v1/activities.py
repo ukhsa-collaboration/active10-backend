@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from typing import Annotated
 
 from dateutil.relativedelta import relativedelta
@@ -9,6 +8,7 @@ from auth.auth_bearer import get_authenticated_user_data
 from crud.activities_crud import get_activities_by_filters
 from schemas.activity import ActivityResponseSchema, UserActivityRequestSchema
 from service.activity_service import load_activities_data_in_sns
+from utils.datetime_utils import utc_now
 
 router = APIRouter(prefix="/activities", tags=["activities"])
 
@@ -54,9 +54,7 @@ def list_activities(
             raise HTTPException(status_code=400, detail="Date range cannot be greater than 1 year")
 
     if not date and not start_date and not end_date:
-        start_date = int(
-            (datetime.now(UTC).replace(tzinfo=None) - relativedelta(years=1)).timestamp()
-        )
+        start_date = int((utc_now() - relativedelta(years=1)).timestamp())
 
     filters = {
         k: v

@@ -48,7 +48,6 @@ def _build_driver() -> webdriver.Chrome:
 
 
 def _submit(field: WebElement) -> None:
-    # The cookie banner has its own submit buttons, so use the one in this field's form.
     field.find_element(By.XPATH, "./ancestor::form//button[@type='submit']").click()
 
 
@@ -76,6 +75,10 @@ def _handle_trust_device(driver: webdriver.Chrome) -> None:
     form.find_element(By.CSS_SELECTOR, "button[type='submit']").click()
 
 
+def _location(headers: dict) -> str | None:
+    return {k.lower(): v for k, v in headers.items()}.get("location")
+
+
 def _callback_location(driver: webdriver.Chrome) -> str | None:
     callback_ids = set()
     for entry in driver.get_log("performance"):
@@ -85,7 +88,7 @@ def _callback_location(driver: webdriver.Chrome) -> str | None:
         if method == "Network.requestWillBeSent":
             redirect = params.get("redirectResponse")
             if redirect and "/callback" in redirect.get("url", ""):
-                location = redirect.get("headers", {}).get("Location")
+                location = _location(redirect.get("headers", {}))
                 if location:
                     return location
             if "/callback" in params.get("request", {}).get("url", ""):
@@ -93,9 +96,9 @@ def _callback_location(driver: webdriver.Chrome) -> str | None:
 
         elif method == "Network.responseReceivedExtraInfo":
             if params.get("requestId") in callback_ids:
-                headers = {k.lower(): v for k, v in params.get("headers", {}).items()}
-                if headers.get("location"):
-                    return headers["location"]
+                location = _location(params.get("headers", {}))
+                if location:
+                    return location
 
     return None
 

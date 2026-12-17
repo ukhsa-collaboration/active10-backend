@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from enum import Enum
 from uuid import uuid4
 
@@ -6,6 +5,7 @@ from sqlalchemy import UUID, Boolean, Column, Date, DateTime, ForeignKey, String
 from sqlalchemy.orm import relationship
 
 from db.session import Base
+from utils.datetime_utils import utc_now
 
 
 class UserStatus(str, Enum):
@@ -35,7 +35,7 @@ class User(Base):
     postcode = Column(String(length=10), nullable=True, default="")
     identity_level = Column(String(length=2), nullable=False)
     status = Column(String(length=10), nullable=True, default=UserStatus.LOGIN.value)
-    status_updated_at = Column(DateTime, nullable=True, default=lambda: datetime.now(UTC))
+    status_updated_at = Column(DateTime, nullable=True, default=utc_now)
     keycloak_sub = Column(String(length=64), unique=True, index=True, nullable=True)
     activity_type = Column(
         String(length=10),
@@ -89,7 +89,7 @@ class UserToken(Base):
 
     id = Column(UUID(as_uuid=True), default=uuid4, primary_key=True)
     token = Column(String(length=500), nullable=False)
-    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
+    created_at = Column(DateTime, nullable=False, default=utc_now)
     user_id = Column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
@@ -106,7 +106,7 @@ class DeleteAudit(Base):
     id = Column(UUID(as_uuid=True), default=uuid4, primary_key=True)
     user_id = Column(UUID(as_uuid=True), nullable=False)
     delete_reason = Column(String(length=50), nullable=False)
-    deleted_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
+    deleted_at = Column(DateTime, nullable=False, default=utc_now)
 
 
 class EmailPreference(Base):
@@ -125,7 +125,7 @@ class EmailPreference(Base):
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=lambda: datetime.now(UTC),
-        onupdate=lambda: datetime.now(UTC),
+        default=utc_now,
+        onupdate=utc_now,
     )
-    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
+    created_at = Column(DateTime, nullable=False, default=utc_now)

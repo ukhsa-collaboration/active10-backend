@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from enum import Enum as PyEnum
 from uuid import uuid4
 
@@ -6,6 +5,7 @@ from sqlalchemy import UUID, Column, DateTime, Integer, String
 from sqlalchemy import Enum as SQLAlchemyEnum
 
 from db.session import Base
+from utils.datetime_utils import utc_now
 
 
 class LogoutNotificationType(PyEnum):
@@ -39,13 +39,13 @@ class _EmailLogMixin:
     created_at = Column(
         DateTime(timezone=False),
         nullable=False,
-        default=lambda: datetime.now(UTC),
+        default=utc_now,
     )
     updated_at = Column(
         DateTime(timezone=False),
         nullable=False,
-        default=lambda: datetime.now(UTC),
-        onupdate=lambda: datetime.now(UTC),
+        default=utc_now,
+        onupdate=utc_now,
     )
 
 

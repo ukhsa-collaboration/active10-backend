@@ -1,5 +1,3 @@
-from datetime import UTC, datetime
-
 from fastapi import Depends
 from pydantic import HttpUrl
 
@@ -20,6 +18,7 @@ from service.open_telemetry_service import (
     auth_step_span,
 )
 from utils.base_config import config, logger
+from utils.datetime_utils import utc_now
 
 auth_nhs = Authenticator(
     config.nhs_login_client_id,
@@ -114,7 +113,7 @@ class NHSLoginService:
                 existing_user.postcode = user.postcode
                 existing_user.identity_level = user.identity_level
                 existing_user.status = UserStatus.LOGIN.value
-                existing_user.status_updated_at = datetime.now(UTC)
+                existing_user.status_updated_at = utc_now()
                 result = self.userCRUD.update_user(existing_user)
             else:
                 # Insert the new user

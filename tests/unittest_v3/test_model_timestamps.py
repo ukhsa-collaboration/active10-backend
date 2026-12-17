@@ -25,4 +25,6 @@ def test_datetime_column_values_are_generated_per_row(generator):
     # A plain value here is evaluated once at import, so every row would share it.
     assert generator.is_callable
 
-    assert abs(datetime.now(UTC) - generator.arg(None)) < timedelta(seconds=5)
+    value = generator.arg(None)
+    assert value.tzinfo is None
+    assert abs(datetime.now(UTC).replace(tzinfo=None) - value) < timedelta(seconds=5)

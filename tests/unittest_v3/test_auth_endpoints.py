@@ -125,7 +125,7 @@ def test_logout_keeps_status_while_another_session_is_live(client, db_session, s
 def test_logout_without_a_refresh_token_is_a_validation_error(client, signed_in, revoked, body):
     response = client.post("/v3/auth/logout", headers=HEADERS, json=body)
 
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
     assert revoked == []
 
 

@@ -39,7 +39,7 @@ class UserResponse(BaseModel):
     age_range: str
     postcode: str | None
     identity_level: str | None
-    activity_type: str | None
+    activity_type: UserActivityType | None
     email_preferences: list[EmailPreferenceResponse] | None = []
     latest_motivation: UserMotivationResponse | None = None
     latest_activity_level: ActivityLevelResponseSchema | None = None
@@ -84,11 +84,4 @@ class NHSUser(BaseModel):
 
 
 class UserActivityTypeRequest(BaseModel):
-    activity_type: str = Field(..., examples=["walking"])
-
-    @field_validator("activity_type")
-    @classmethod
-    def validate_name(cls, name: str) -> str:
-        if name not in {activity.value for activity in UserActivityType}:
-            raise ValueError("Invalid activity type")
-        return name
+    activity_type: UserActivityType = Field(..., examples=["walking"])

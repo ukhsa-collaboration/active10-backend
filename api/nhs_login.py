@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,6 +11,7 @@ from db.session import get_db_session
 from models import DeleteAudit, UserDeleteReason, UserStatus
 from service.nhs_login_service import NHSLoginService
 from service.redis_service import RedisService, get_redis_service
+from utils.datetime_utils import utc_now
 
 router = APIRouter(prefix="/nhs_login", tags=["NHS Login"])
 
@@ -41,7 +41,7 @@ def logout(
         raise HTTPException(status_code=404, detail="User not found")
 
     user.status = UserStatus.LOGOUT.value
-    user.status_updated_at = datetime.now(UTC)
+    user.status_updated_at = utc_now()
     user_token = user.token
     db.delete(user_token)
     db.commit()

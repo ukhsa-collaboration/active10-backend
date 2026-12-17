@@ -151,7 +151,7 @@ def test_create_activity_with_out_of_range_effort_or_feeling(client, authenticat
         "/v3/activities", json=wheeling(**scores), headers=bearer(authenticated_user)
     )
 
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
 
 
 def test_list_activities_returns_effort_and_feeling(client, authenticated_user, db_session):

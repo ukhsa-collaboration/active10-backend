@@ -101,5 +101,5 @@ def test_bulk_activities_with_out_of_range_effort_or_feeling(client, authenticat
             headers=bearer(authenticated_user),
         )
 
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
     add_task.assert_not_called()
