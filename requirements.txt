@@ -28,7 +28,7 @@ filelock==4.2.9
 future==1.0.0
 googleapis-common-protos==1.76.0
 greenlet==3.2.4
-grpcio==1.85.1
+grpcio==1.85.5
 h11==0.16.0
 httpcore2==2.18.0
 httptools==0.6.4
