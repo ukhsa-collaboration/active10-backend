@@ -9,7 +9,6 @@ from schemas.motivation import (
     CreateUpdateUserMotivationRequest,
     UserMotivationResponse,
 )
-from utils.base_config import logger
 
 router = APIRouter(prefix="/motivations", tags=["Motivations"])
 
@@ -39,9 +38,6 @@ def get_motivation_by_id(
     crud: Annotated[UserMotivationCRUD, Depends()],
 ):
     motivation = crud.get_by_id(motivation_id)
-    logger.info(f"Motivation ID: {motivation.id}")
-    logger.info(f"User ID: {user_data['user_id']}")
-    logger.info(f"condition: {str(motivation.user_id) != user_data['user_id']}")
 
     if not motivation or str(motivation.user_id) != user_data["user_id"]:
         raise HTTPException(status_code=404, detail="Motivation not found")
