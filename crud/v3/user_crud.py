@@ -1,17 +1,14 @@
-from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import status
+from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 
 from crud.user_crud import UserCRUD
 from models.user import DeleteAudit, User, UserToken
 from utils.base_config import logger
 from utils.custom_exceptions import CustomHTTPException, ErrorCode
-
-
-def _utc_now() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)  # noqa: UP017 Not supported in Python 3.10
+from utils.datetime_utils import utc_now
 
 
 class KeycloakUserCRUD(UserCRUD):
@@ -20,8 +17,12 @@ class KeycloakUserCRUD(UserCRUD):
     def get_user_by_keycloak_sub(self, keycloak_sub: str) -> User | None:
         return self.db.query(User).filter(User.keycloak_sub == keycloak_sub).first()
 
-    def get_users_by_nhs_number(self, nhs_number: str) -> list[User]:
-        return self.db.query(User).filter(User.nhs_number == nhs_number).all()
+    def get_users_by_nhs_number(self, nhs_number: str, hashed_nhs: str) -> list[User]:
+        return (
+            self.db.query(User)
+            .filter(or_(User.hashed_nhs == hashed_nhs, User.nhs_number == nhs_number))
+            .all()
+        )
 
     def get_legacy_tokens(self, user_id) -> list[UserToken]:
         return self.db.query(UserToken).filter(UserToken.user_id == user_id).all()
@@ -46,14 +47,13 @@ class KeycloakUserCRUD(UserCRUD):
 
     def update_status(self, user: User, status_value: str) -> None:
         user.status = status_value
-        user.status_updated_at = _utc_now()
+        user.status_updated_at = utc_now()
         self.db.commit()
 
     def delete_user_with_audit(self, user: User, reason: str) -> None:
         """
         Deletes the user, and through the database cascades all their data, with a
-        DeleteAudit row in the same commit. deleted_at is set here because the model's default
-        is evaluated once, at import.
+        DeleteAudit row in the same commit.
         """
         user_id = user.id
         try:

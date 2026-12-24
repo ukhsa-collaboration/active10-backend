@@ -21,6 +21,7 @@ from models.user import User, UserStatus, UserToken
 from schemas.user import SessionUser
 from service.redis_service import RedisService
 from tests.unittest_v3.conftest import fake_redis
+from utils.hashing import hash_nhs_number
 
 HEADERS = {"Authorization": "Bearer keycloak-token"}
 
@@ -119,6 +120,7 @@ def test_sync_creates_a_new_user_and_opens_a_session(client, db_session, keycloa
     user = db_session.query(User).filter(User.keycloak_sub == profile["sub"]).one()
     assert user.unique_id == profile["idp_sub"]
     assert user.nhs_number == str(profile["nhs_number"])
+    assert user.hashed_nhs == hash_nhs_number(user.nhs_number)
     assert user.date_of_birth == date(1990, 1, 1)
     assert user.status == UserStatus.LOGIN.value
     assert str(user.id) == body["id"]
@@ -143,6 +145,8 @@ def test_sync_links_a_legacy_user_by_nhs_number(client, db_session, keycloak, le
     assert linked.unique_id == idp_sub
     assert linked.first_name == "Synced"
     assert linked.status == UserStatus.LOGIN.value
+    assert linked.nhs_number == legacy_user.nhs_number
+    assert linked.hashed_nhs == hash_nhs_number(legacy_user.nhs_number)
     assert db_session.query(User).filter(User.nhs_number == linked.nhs_number).count() == 1
     expected = f"Linked user {legacy_user.id}: unique_id {original_unique_id} replaced by {idp_sub}"
     assert expected in caplog.text
@@ -222,6 +226,32 @@ def test_returning_user_is_found_by_keycloak_sub(client, db_session, keycloak):
     assert db_session.query(User).filter(User.keycloak_sub == sub).count() == 1
 
 
+def test_returning_user_without_a_hash_gets_one_on_next_sync(client, db_session, keycloak):
+    assert sync(client).status_code == HTTPStatus.OK
+    user = db_session.query(User).filter(User.keycloak_sub == keycloak["profile"]["sub"]).one()
+    user.hashed_nhs = None
+    db_session.commit()
+
+    assert sync(client).status_code == HTTPStatus.OK
+
+    db_session.expire_all()
+    synced = db_session.get(User, user.id)
+    assert synced.hashed_nhs == hash_nhs_number(synced.nhs_number)
+
+
+def test_hash_follows_the_stored_nhs_number(client, db_session, keycloak):
+    assert sync(client).status_code == HTTPStatus.OK
+    user = db_session.query(User).filter(User.keycloak_sub == keycloak["profile"]["sub"]).one()
+    stored = user.nhs_number
+    keycloak["profile"]["nhs_number"] = int(new_nhs_number())
+
+    assert sync(client).status_code == HTTPStatus.OK
+
+    db_session.expire_all()
+    synced = db_session.get(User, user.id)
+    assert (synced.nhs_number, synced.hashed_nhs) == (stored, hash_nhs_number(stored))
+
+
 def test_user_linked_to_another_subject_is_relinked(client, db_session, keycloak, legacy_user):
     old_sub, old_sid = str(uuid4()), str(uuid4())
     legacy_user.keycloak_sub = old_sub
@@ -258,14 +288,65 @@ def test_duplicate_nhs_number_is_a_conflict_and_changes_nothing(
     assert db_session.query(UserToken).filter(UserToken.user_id == legacy_user.id).count() == 1
     assert get_session(fake_redis, keycloak["claims"]["sid"]) is None
     assert nhs_number not in caplog.text
+    assert hash_nhs_number(nhs_number) not in caplog.text
     assert f"*******{nhs_number[-3:]}" in caplog.text
+
+
+def test_sync_links_a_user_by_hashed_nhs_number(client, db_session, keycloak, legacy_user):
+    nhs_number = legacy_user.nhs_number
+    legacy_user.hashed_nhs = hash_nhs_number(nhs_number)
+    legacy_user.nhs_number = new_nhs_number()
+    db_session.commit()
+
+    response = sync(client)
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["id"] == str(legacy_user.id)
+    db_session.expire_all()
+    assert db_session.get(User, legacy_user.id).keycloak_sub == keycloak["profile"]["sub"]
+
+
+def test_user_matching_both_hash_and_plain_number_is_linked_once(
+    client, db_session, keycloak, legacy_user
+):
+    legacy_user.hashed_nhs = hash_nhs_number(legacy_user.nhs_number)
+    legacy_user.keycloak_sub = str(uuid4())
+    db_session.commit()
+
+    response = sync(client)
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["id"] == str(legacy_user.id)
+    db_session.expire_all()
+    assert db_session.get(User, legacy_user.id).keycloak_sub == keycloak["profile"]["sub"]
+
+
+def test_hashed_and_plain_matches_on_different_users_are_a_conflict(
+    client, db_session, keycloak, legacy_user
+):
+    db_session.add(
+        User(
+            unique_id=str(uuid4()),
+            nhs_number=new_nhs_number(),
+            hashed_nhs=hash_nhs_number(legacy_user.nhs_number),
+            first_name="Hashed",
+            gender="na",
+            identity_level="P9",
+        )
+    )
+    db_session.commit()
+
+    assert_error(sync(client), HTTPStatus.CONFLICT, "ACCOUNT_CONFLICT")
+    db_session.expire_all()
+    unchanged = db_session.get(User, legacy_user.id)
+    assert (unchanged.keycloak_sub, unchanged.hashed_nhs) == (None, None)
 
 
 @pytest.mark.parametrize("nhs_number", [None, ""])
 def test_missing_nhs_number_is_rejected(client, keycloak, nhs_number):
     keycloak["profile"]["nhs_number"] = nhs_number
 
-    assert_error(sync(client), HTTPStatus.UNPROCESSABLE_ENTITY, "NHS_NUMBER_MISSING")
+    assert_error(sync(client), HTTPStatus.UNPROCESSABLE_CONTENT, "NHS_NUMBER_MISSING")
 
 
 @pytest.mark.parametrize(
@@ -390,7 +471,9 @@ def test_concurrent_first_sync_is_resolved_on_retry(client, db_session, keycloak
         return None if len(calls) == 1 else real_lookup(crud, keycloak_sub)
 
     monkeypatch.setattr(KeycloakUserCRUD, "get_user_by_keycloak_sub", miss_once)
-    monkeypatch.setattr(KeycloakUserCRUD, "get_users_by_nhs_number", lambda _crud, _nhs: [])
+    monkeypatch.setattr(
+        KeycloakUserCRUD, "get_users_by_nhs_number", lambda _crud, _nhs, _hashed: []
+    )
 
     response = sync(client)
 

@@ -202,6 +202,15 @@ def test_process_callback_issues_token_for_legacy_user(db_session, login_service
     assert db_session.query(UserToken).filter_by(user_id=user.id).count() == 1
 
 
+def test_process_callback_creates_a_new_user_without_a_hash(db_session, login_service):
+    sub, nhs_number = str(uuid4()), new_nhs_number()
+
+    login_service(nhs_user_info(sub, nhs_number)).process_callback({"code": "1"})
+
+    user = db_session.query(User).filter_by(unique_id=sub).one()
+    assert (user.nhs_number, user.hashed_nhs) == (nhs_number, None)
+
+
 def test_process_callback_refuses_user_linked_to_keycloak(db_session, login_service):
     sub, nhs_number = str(uuid4()), new_nhs_number()
     user = add_user(db_session, sub, nhs_number, keycloak_sub=str(uuid4()))
