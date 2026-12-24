@@ -46,6 +46,7 @@ services:
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
       KEYCLOAK_APP_CLIENT_ID: ${KEYCLOAK_APP_CLIENT_ID:-}
       SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-60}
+      NHS_NUMBER_HASH_KEY: ${NHS_NUMBER_HASH_KEY:-local-nhs-hash-key}
       # Only required locally
       AWS_DEFAULT_REGION: "eu-west-2"
       AWS_REGION: "eu-west-2"

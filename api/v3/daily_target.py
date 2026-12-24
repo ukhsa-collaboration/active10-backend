@@ -7,7 +7,11 @@ from auth.v3.dependencies import get_current_user
 from crud.daily_target_crud import UserDailyTargetCRUD
 from models.daily_target import UserDailyTarget
 from models.user import User
-from schemas.daily_target import DailyTargetRequestSchema, DailyTargetResponseSchema
+from schemas.daily_target import (
+    DailyTargetFilters,
+    DailyTargetRequestSchema,
+    DailyTargetResponseSchema,
+)
 from utils.custom_exceptions import CustomHTTPException, ErrorCode
 
 router = APIRouter(prefix="/daily_targets", tags=["daily target"])
@@ -50,25 +54,14 @@ def create_daily_target(
 
 
 @router.get("", response_model=list[DailyTargetResponseSchema], status_code=200)
-def get_user_daily_targets_list(  # noqa: PLR0913
+def get_user_daily_targets_list(
     current_user: Annotated[User, Depends(get_current_user)],
     daily_target_crud: Annotated[UserDailyTargetCRUD, Depends()],
-    date: int | None = Query(None, description="Filter by exact date (UNIX timestamp)"),
-    start_date: int | None = Query(None, description="Filter by start date (UNIX timestamp)"),
-    end_date: int | None = Query(None, description="Filter by end date (UNIX timestamp)"),
-    min_daily_target: int | None = Query(None, description="Filter by minimum daily target"),
-    max_daily_target: int | None = Query(None, description="Filter by maximum daily target"),
+    filters: Annotated[DailyTargetFilters, Query()],
 ):
-    filters = {
-        "date": date,
-        "start_date": start_date,
-        "end_date": end_date,
-        "min_daily_target": min_daily_target,
-        "max_daily_target": max_daily_target,
-    }
-    filters = {k: v for k, v in filters.items() if v is not None}
-
-    daily_targets = daily_target_crud.get_daily_targets_by_filters(current_user.id, filters)
+    daily_targets = daily_target_crud.get_daily_targets_by_filters(
+        current_user.id, filters.model_dump(exclude_none=True)
+    )
     if not daily_targets:
         raise _not_found()
     return daily_targets

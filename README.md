@@ -26,7 +26,7 @@ A FastAPI-based backend service for the Active10 mobile app, providing activity 
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.13+
 - PostgreSQL 16+
 - Docker
 
@@ -53,6 +53,8 @@ The `/v3` API signs users in through Keycloak and keeps their sessions in Redis,
 - `KEYCLOAK_CLIENT_ID`: the Active10 API client, expected in the token audience
 - `KEYCLOAK_APP_CLIENT_ID`: the app client, used to revoke refresh tokens
 - `SESSION_TTL_MINUTES`: how long a v3 session lasts
+
+`NHS_NUMBER_HASH_KEY` is required. It is the secret used to HMAC NHS numbers into `users.hashed_nhs` when a user syncs to v3, and must stay the same across deploys, otherwise existing hashes stop matching.
 
 Optional, with defaults: `KEYCLOAK_AUDIENCE` (the API client id), `KEYCLOAK_ALGORITHMS` (`RS256`), `KEYCLOAK_REQUIRED_CLAIMS` (`scope,email,sid`), `KEYCLOAK_JWKS_CACHE_MINUTES` (10), `KEYCLOAK_LEEWAY_SECONDS` (10) and `KEYCLOAK_HTTP_TIMEOUT_SECONDS` (30). `/v1` and NHS Login do not use any of these.
 

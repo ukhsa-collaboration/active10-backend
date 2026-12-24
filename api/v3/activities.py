@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from typing import Annotated
 
 from dateutil.relativedelta import relativedelta
@@ -12,6 +11,7 @@ from schemas.activity import ActivityResponseSchema, UserActivityRequestSchema
 from service.activity_service import load_activities_data_in_sns
 from utils.custom_exceptions import CustomHTTPException, ErrorCode
 from utils.date_filters import validate_date_filters
+from utils.datetime_utils import utc_now
 
 router = APIRouter(prefix="/activities", tags=["activities"])
 
@@ -53,9 +53,7 @@ def list_activities(
         raise _invalid_request(str(e)) from e
 
     if not date and not start_date and not end_date:
-        start_date = int(
-            (datetime.now(timezone.utc).replace(tzinfo=None) - relativedelta(years=1)).timestamp()  # noqa: UP017 Not supported in Python 3.10
-        )
+        start_date = int((utc_now() - relativedelta(years=1)).timestamp())
 
     filters = {
         key: value

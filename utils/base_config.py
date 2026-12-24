@@ -15,6 +15,7 @@ class Config(BaseSettings):
     nhs_api_key: str
     nhs_vectors: str = '["P5.Cp.Cd"]'
     auth_jwt_secret: str
+    nhs_number_hash_key: str
     nhs_pds_jwt_private_key: str
     db_host: str
     db_port: str

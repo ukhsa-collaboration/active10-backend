@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import Depends, status
@@ -28,6 +27,8 @@ from service.open_telemetry_service import auth_step_span
 from service.redis_service import RedisService
 from utils.base_config import logger
 from utils.custom_exceptions import CustomHTTPException, ErrorCode
+from utils.datetime_utils import utc_now
+from utils.hashing import hash_nhs_number
 from utils.masking import mask_nhs_number
 
 STEP_SESSION_WRITE = "keycloak-session-write"
@@ -190,7 +191,7 @@ class AuthService:
         if not profile.get("nhs_number"):
             logger.error("Keycloak userinfo profile has no NHS number")
             raise _error(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
                 ErrorCode.NHS_NUMBER_MISSING,
                 "NHS number missing from the identity provider profile",
             )
@@ -209,13 +210,16 @@ class AuthService:
 
     def __link_or_create(self, user_info: KeycloakUserInfo) -> tuple[User, str | None]:
         """
-        Finds the user by Keycloak subject, then by NHS number, or creates one, and returns it
-        with the subject it was previously linked to, if that differs. unique_id becomes the
-        NHS Login subject from Keycloak; nhs_number is never changed on an existing user.
+        Finds the user by Keycloak subject, then by hashed or plain NHS number, or creates one,
+        and returns it with the subject it was previously linked to, if that differs. unique_id
+        becomes the NHS Login subject from Keycloak; nhs_number is never changed on an existing
+        user, and hashed_nhs is kept in step with it.
         """
         user = self.user_crud.get_user_by_keycloak_sub(user_info.sub)
         if user is None:
-            matches = self.user_crud.get_users_by_nhs_number(user_info.nhs_number)
+            matches = self.user_crud.get_users_by_nhs_number(
+                user_info.nhs_number, hash_nhs_number(user_info.nhs_number)
+            )
             if len(matches) > 1:
                 logger.warning(
                     f"NHS number {mask_nhs_number(user_info.nhs_number)} matches "
@@ -249,6 +253,7 @@ class AuthService:
         profile = {
             "unique_id": user_info.idp_sub,
             "keycloak_sub": user_info.sub,
+            "hashed_nhs": hash_nhs_number(user.nhs_number),
             "first_name": user_info.given_name,
             "email": user_info.email,
             "date_of_birth": user_info.birthdate,
@@ -256,7 +261,7 @@ class AuthService:
             "postcode": user_info.postcode,
             "identity_level": user_info.identity_proofing_level,
             "status": UserStatus.LOGIN.value,
-            "status_updated_at": datetime.now(timezone.utc).replace(tzinfo=None),  # noqa: UP017 Not supported in Python 3.10
+            "status_updated_at": utc_now(),
         }
         saved = self.user_crud.save_synced_user(user, profile, legacy_tokens)
         if replaced_unique_id:
